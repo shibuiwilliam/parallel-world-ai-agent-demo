@@ -9,23 +9,18 @@ title パラレルワールド記事生成システム
 初期化 --> Phase1
 
 state "Phase 1\nアウトライン生成\n(並列)" as Phase1 {
-  [*] --> 並列生成1
   並列生成1 : N個のアウトライン
-  並列生成1 --> セッション作成1
 }
 
 Phase1 --> Phase2 : 成功
 
-state "Phase 2\nアウトライン選択\n(Human)" as Phase2 {
-  [*] --> 表示1
-  表示1 --> ユーザー選択1
+state "Phase 2\nアウトライン選択\n(Human-in-the-Loop)" as Phase2 {
   ユーザー選択1 : 最適なものを選択
 }
 
 Phase2 --> Phase3 : 選択完了
 
-state "Phase 3\n前半生成\n(LLM Judge)" as Phase3 {
-  [*] --> 並列生成2
+state "Phase 3\n前半生成\n(LLM-as-a-Judge)" as Phase3 {
   並列生成2 : N個の前半候補
   並列生成2 --> 最良選択
   最良選択 : LLMが自動選択
@@ -34,15 +29,13 @@ state "Phase 3\n前半生成\n(LLM Judge)" as Phase3 {
 Phase3 --> Phase4 : 成功
 
 state "Phase 4\n後半生成\n(並列)" as Phase4 {
-  [*] --> 並列生成3
   並列生成3 : N個の後半バリアント
   並列生成3 --> 完成記事作成
 }
 
 Phase4 --> Phase5 : 成功
 
-state "Phase 5\nレビュー\n(LLM Judge)" as Phase5 {
-  [*] --> 並列評価
+state "Phase 5\nレビュー\n(LLM-as-a-Judge)" as Phase5 {
   並列評価 : 全バリアントを評価
   並列評価 --> グレード付与
   グレード付与 : 1-5点
@@ -52,25 +45,19 @@ Phase5 --> ReviewLoop : 成功
 
 state "Phase 6-8\nレビューループ" as ReviewLoop {
 
-  state "Phase 6\n記事選択\n(Human)" as Phase6 {
-    [*] --> 表示2
-    表示2 : レビュー結果表示
+  state "Phase 6\n記事選択\n(Human-in-the-Loop)" as Phase6 {
     表示2 --> ユーザー選択2
     ユーザー選択2 : 最適記事選択
   }
 
-  state "Phase 7\n承認\n(Human)" as Phase7 {
-    [*] --> プレビュー
-    プレビュー --> 承認入力
+  state "Phase 7\n承認\n(Human-in-the-Loop)" as Phase7 {
     承認入力 : Yes/No
   }
 
   state "Phase 8\n再生成" as Phase8 {
-    [*] --> フィードバック
     フィードバック : 却下理由収集
     フィードバック --> 再生成
     再生成 : 改善版生成
-    再生成 --> 再評価
   }
 
   [*] --> Phase6
@@ -79,14 +66,11 @@ state "Phase 6-8\nレビューループ" as ReviewLoop {
   判定 : 承認?
   判定 --> Phase9 : Yes
   判定 --> Phase8 : No
-  判定 --> Phase9 : 最大回数
   Phase8 --> Phase6 : ループ
 }
 
 state "Phase 9\n保存" as Phase9 {
-  [*] --> 出力
-  出力 : JSON/Markdown
-  出力 --> バリアント保存
+  出力 : 保存
 }
 
 ReviewLoop --> Phase9
