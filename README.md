@@ -291,3 +291,5 @@ outputs/
         ├── variant_2_grade_5.md
         └── variant_3_grade_3.md
 ```
+
+[出力例の記事](./parallel_world_example.md)
