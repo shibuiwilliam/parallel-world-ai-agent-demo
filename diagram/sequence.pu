@@ -1,0 +1,163 @@
+@startuml パラレルワールド記事生成_sequence
+!pragma charset UTF-8
+skinparam defaultFontName "MS Gothic"
+
+title パラレルワールド記事生成システム
+
+actor ユーザー as User
+participant CLI
+participant Runner
+participant Generator
+participant Helper
+participant LLM
+database State
+
+== 初期化 ==
+User -> CLI : 実行
+CLI -> State ** : 初期化
+CLI -> Runner : 開始
+
+== P1: アウトライン生成 (並列) ==
+Runner -> Generator : アウトライン生成
+
+loop N回 (並列)
+  Generator -> LLM : 生成
+  LLM --> Generator : Outline
+end
+
+Generator -> State : 保存
+Generator --> Runner : 完了
+
+== P2: アウトライン選択 (Human) ==
+Runner -> Helper : 表示
+Helper -> User : N個のアウトライン
+
+alt 自動
+  Helper --> Runner : idx=0
+else 対話
+  User --> Helper : 選択
+  Helper --> Runner : idx
+end
+
+Runner -> State : 選択ID保存
+
+== P3: 前半生成 (LLM Judge) ==
+Runner -> Generator : 前半生成
+
+loop N回 (並列)
+  Generator -> LLM : 生成
+  LLM --> Generator : 前半候補
+end
+
+Generator -> LLM : 最良選択
+LLM --> Generator : ベスト
+
+Generator -> State : 保存
+Generator --> Runner : 完了
+
+Runner -> Helper : プレビュー
+Helper -> User : 表示
+
+== P4: 後半生成 (並列) ==
+Runner -> Generator : 後半生成
+
+loop N回 (並列)
+  Generator -> LLM : 生成
+  LLM --> Generator : 後半
+end
+
+Generator -> State : 保存
+Generator --> Runner : 完了
+
+== P5: レビュー (LLM Judge) ==
+Runner -> Generator : 全記事評価
+
+loop 各記事 (並列)
+  Generator -> LLM : 評価
+  LLM --> Generator : Review (1-5点)
+end
+
+Generator -> State : 保存
+Generator --> Runner : 完了
+
+== P6-8: レビューループ ==
+loop 承認されるまで
+
+  == P6: 記事選択 (Human) ==
+  Runner -> Helper : レビュー表示
+  Helper -> User : 結果表示
+
+  alt 自動
+    Helper -> Helper : 最高点選択
+    Helper --> Runner : idx
+  else 対話
+    User --> Helper : 選択
+    Helper --> Runner : idx
+  end
+
+  Runner -> State : 選択ID保存
+
+  == P7: 承認 (Human) ==
+  Runner -> Helper : 承認確認
+  Helper -> User : プレビュー
+
+  alt 自動
+    Helper -> Helper : grade>=4?
+    Helper --> Runner : Yes/No
+  else 対話
+    User --> Helper : Yes/No
+    Helper --> Runner : 承認結果
+  end
+
+  Runner -> State : 承認状態保存
+
+  alt 承認
+    Runner -> Runner : ループ終了
+  else 却下
+
+    == P8: 再生成 ==
+    Runner -> State : 却下ID記録
+    Runner -> Generator : フィードバック再生成
+
+    Generator -> Generator : 却下理由収集
+
+    loop N回 (並列)
+      Generator -> LLM : 改善生成\n(feedback付き)
+      note right: 過去の失敗から学習
+      LLM --> Generator : 改善版
+    end
+
+    Generator -> State : 更新
+    Generator --> Runner : 完了
+
+    Runner -> Generator : 再評価
+
+    loop 各記事 (並列)
+      Generator -> LLM : 評価
+      LLM --> Generator : Review
+    end
+
+    Generator -> State : 更新
+    Generator --> Runner : 完了
+
+    note over Runner : P6に戻る
+  end
+
+  alt 最大回数
+    Runner -> Runner : 終了
+  end
+end
+
+== P9: 保存 ==
+Runner -> Helper : 保存
+
+Helper -> Helper : JSON/MD出力
+Helper -> Helper : 全バリアント保存
+
+Helper --> Runner : パス
+Runner -> User : 完成通知
+
+Runner --> CLI : 完了
+CLI --> User : 終了
+
+@enduml
